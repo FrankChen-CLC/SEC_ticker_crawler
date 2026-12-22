@@ -14,4 +14,4 @@ Eleven pipelines, each callable as a subcommand:
     secdata enforcement SEC enforcement releases scraper                   (10)
     secdata delisted  historical ticker and delisting universe             (11)
 """
-__version__ = "0.2.0"
+__version__ = "0.4.0"

@@ -15,7 +15,8 @@ from . import __version__
 
 MODULES = [
     "filings", "reports", "xbrl", "prexbrl", "holdings",
-    "insider", "events", "proxy", "preipo", "enforcement", "delisted",
+    "insider", "beneficial", "events", "proxy", "preipo", "enforcement",
+    "delisted", "rigs", "newlistings", "buybacks", "coverage",
 ]
 
 

@@ -1,5 +1,6 @@
 # outputs / caches / databases
 out/
+runtime/
 delisted_universe/out/
 delisted_universe/nasdaqdir/
 cache/

@@ -1,16 +1,25 @@
 # secdata
 
 Fetch U.S. stock data from [SEC EDGAR](https://www.sec.gov/edgar) — one CLI,
-eleven pipelines, plain files. No database server, no API keys: give it a
-ticker, get filings, XBRL facts, insider trades, holdings, proxy-statement
-intelligence, new S-1s, and enforcement releases into JSONL you can grep,
-`pandas.read_json`, or load anywhere.
+sixteen pipelines, plain files. No database server, no API keys: give it a
+ticker, get filings, XBRL facts, insider trades, Schedule 13G beneficial
+ownership, holdings, proxy-statement intelligence, new S-1s, and enforcement
+releases into JSONL you can grep, `pandas.read_json`, or load anywhere.
 
 `secdata` is the extracted, sanitized open-source edition of the SEC EDGAR
 pipelines that run daily in a production market-research stack (2026). All
 private infrastructure (databases, ingest endpoints, hosts) was removed; the
 request pacing, EDGAR endpoints, parsers, incremental/resume logic and the
 field-level bug workarounds that encode real SEC quirks were preserved.
+
+This repository ships **two** complementary packages:
+
+- **`secdata`** (this manual) — the lightweight JSONL pipelines described above.
+- **`sec_research`** — a structured local research archive on SQLite + Parquet
+  (~70 subcommands: CompanyFacts, ownership history, Form Type FTD,
+  correspondence threads, financing details, enforcement, taxonomy, …).
+  Jump to [sec_research](#sec_research--structured-local-research-archive)
+  below, or read [docs/SEC_RESEARCH.md](docs/SEC_RESEARCH.md).
 
 ## Pipelines
 
@@ -21,22 +30,30 @@ field-level bug workarounds that encode real SEC quirks were preserved.
 | `secdata xbrl` | Company Facts (XBRL) raw cache + normalized financial metrics with importance ranks (v6 lineage) | `xbrl/companyfacts/CIK##########.json`, `xbrl/metrics.jsonl` |
 | `secdata prexbrl` | Pre-XBRL (SGML-era, pre-2009) complete submissions + deterministic evidence-linked metric extraction | `prexbrl/docs/…`, `prexbrl/metrics.jsonl`, `prexbrl/extractions/…` |
 | `secdata holdings` | 13F-HR and N-PORT: bulk quarterly download, XML/legacy-table parsing, quarter/institution comparison | `holdings/holdings_13f.jsonl`, `holdings/holdings_nport.jsonl`, `holdings/compare_*.jsonl` |
-| `secdata insider` | Form 4 daily incremental (EFTS search) or `--bulk` history; full-fidelity trades with 10b5-1 / economic-reason classification | `insider/filings.jsonl`, `insider/trades.jsonl`, `insider/docs/…` |
+| `secdata insider` | Form 4 daily incremental (EFTS search) or `--bulk` history; `--forms 3,5` adds initial/annual statements; full-fidelity trades with 10b5-1 / economic-reason classification | `insider/filings.jsonl`, `insider/trades.jsonl`, `insider/docs/…` |
+| `secdata beneficial` | Schedule 13G / 13G-A beneficial-ownership cover pages per issuer — source-separated from Form 4 rows, narrative components reconciled only against the reported aggregate | `beneficial/beneficial_13g.jsonl`, `beneficial/beneficial_13g_persons.jsonl` |
 | `secdata events` | 8-K download with press-release exhibits + item-code event indexing | `events/events.jsonl`, `events/docs/…` |
 | `secdata proxy` | DEF 14A extraction → executive intelligence: comp tables (incl. hidden-layer SCT recovery), shareholder promises, capital actions, insider cluster events | `proxy/executives.jsonl`, `proxy/comp.jsonl`, `proxy/promises.jsonl`, `proxy/capital.jsonl`, `proxy/insiders.jsonl` |
 | `secdata preipo` | S-1 / F-1 registration monitor: discover, track amendments, confirm IPOs | `preipo/all.jsonl`, `preipo/new.jsonl`, `preipo/docs/…` |
 | `secdata enforcement` | SEC enforcement / litigation releases: listing sweep + full text | `enforcement/releases.jsonl`, `enforcement/docs/LR-####.txt` |
-| `secdata delisted` | Historical CIK/ticker windows and delisting candidate universe from EDGAR indexes, submissions, and archived symbol directories | `delisted_universe/out/master_universe.csv`, `delisted_universe/out/delist_companies.csv`, `delisted_universe/out/tickers_all_merged.csv` |
+| `secdata delisted` | Historical CIK/ticker windows and delisting candidate universe from EDGAR indexes, submissions, and archived symbol directories; `daily` action refreshes new delistings + raw filing downloads | `delisted_universe/out/master_universe.csv`, `delisted_universe/out/delist_companies.csv`, `delisted_universe/out/tickers_all_merged.csv` |
+| `secdata rigs` | Baker Hughes average active rig counts (North America / International / Worldwide) parsed from 10-K/10-Q native tables | `rigs/rigs.jsonl`, `rigs/rigs_status.jsonl` |
+| `secdata newlistings` | Recent 8-A12B exchange-registration listings (new IPO tickers) via EDGAR full-text search | `newlistings/newlistings.jsonl` |
+| `secdata buybacks` | Buyback/repurchase disclosures (8-K/6-K/10-K/10-Q/20-F/40-F/SC 13E4 sweep) + standard-concept repurchase facts | `buybacks/buyback_filings.jsonl`, `buybacks/buyback_disclosures.jsonl`, `buybacks/buyback_facts.jsonl` |
+| `secdata coverage` | 13-module SEC disclosure gap suite (m01 universe → m13 delisted research): notes/segments, foreign issuers, financing, guidance, buybacks & corporate actions, enforcement risk, restatements, M&A, governance, subsidiaries, pre-IPO | `coverage/mNN/*.jsonl`, `coverage/audit_report.json` |
 
 Every pipeline is also an importable module (`secdata.filings`,
 `secdata.xbrl`, …) sharing one throttled, disk-cached HTTP client
 (`secdata.client`) and one ticker→CIK resolver (`secdata.ticker`).
 
 What else does SEC disclose per ticker? [docs/SEC_DATA_COVERAGE.md](docs/SEC_DATA_COVERAGE.md)
-is a live-verified audit of the full EDGAR surface — the highest-value gaps
-(Schedule 13D/G stakes, Forms 3/5/144, the DERA bulk data library) and the
-traps (`SC 13D` facet renamed to `SCHEDULE 13D`, EFTS silent 10 000 ceiling,
-dead foia paths).
+is a live-verified audit of the full EDGAR surface. Its highest-value gaps
+are now covered — Schedule 13G stakes ship as `secdata beneficial`, Forms 3/5
+as `secdata insider --forms 3,5` — and the `secdata coverage` suite measures
+disclosure gaps per ticker. Still open: Schedule 13D stakes, Form 144 sale
+notices, and the DERA bulk data library. The audit also lists the traps
+(`SC 13D` facet renamed to `SCHEDULE 13D`, EFTS silent 10 000 ceiling, dead
+foia paths).
 
 ## Install
 
@@ -96,6 +113,9 @@ secdata holdings compare --between 1067983 1067364
 secdata insider --days-back 1 --resume
 secdata insider --bulk --start-date 2024-01-01
 
+# Schedule 13G/13G-A cover pages (beneficial ownership), newest filings first
+secdata beneficial AAPL MSFT --max-forms 12
+
 # 8-K event index (items → rows)
 secdata events AAPL --document-scope press
 
@@ -113,6 +133,11 @@ secdata delisted list
 secdata delisted status
 secdata delisted run
 secdata delisted check
+
+# Disclosure-gap suite: one module, everything, or an audit report
+secdata coverage m06 --universe my_symbols.txt
+secdata coverage run-all
+secdata coverage audit
 ```
 
 The delisted workflow needs SEC bulk archives and substantial disk space.
@@ -161,6 +186,28 @@ pytest -q              # 200+ offline tests — no network needed
 `COMMAND / HELP / add_arguments / run`) and the porting rules used to strip
 infrastructure while preserving pipeline semantics. Tests are hermetic:
 synthetic SEC fixtures + fake clients.
+
+## sec_research — structured local research archive
+
+`sec_research` is the second package in this repository: a self-contained,
+local structured SEC research archive. Where `secdata` emits greppable JSONL,
+`sec_research` maintains a SQLite database (with optional PyArrow/DuckDB
+columnar paths) and exposes ~70 subcommands — CompanyFacts compaction,
+ownership history, Form Type FTD, correspondence threads, financing details,
+enforcement, depositary ratios, subsidiaries, taxonomy/dimension audits, and a
+bulk acquisition pipeline.
+
+```bash
+pip install -e ".[columnar]"                       # adds pyarrow + duckdb
+python -m sec_research --db runtime/research.sqlite init
+python -m sec_research --help                      # ~70 subcommands
+python -m unittest discover -s tests_research      # 398 offline tests
+```
+
+The database is local and explicit-acquisition only — not a deployed service.
+Full command reference, data model, and acceptance status:
+[docs/SEC_RESEARCH.md](docs/SEC_RESEARCH.md); automation notes:
+[docs/AUTOMATION.md](docs/AUTOMATION.md).
 
 ## License
 

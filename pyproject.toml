@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "secdata"
-version = "0.2.0"
-description = "Fetch U.S. stock data from SEC EDGAR, including filings, financials, insider trades, enforcement, and a historical delisting universe."
+version = "0.4.0"
+description = "Fetch U.S. stock data from SEC EDGAR — filings, financials, insider trades, enforcement, delisting universe — plus a structured local SEC research archive."
 readme = "README.md"
 requires-python = ">=3.9"
 license = { file = "LICENSE" }
@@ -20,13 +20,16 @@ classifiers = [
 ]
 dependencies = [
   "requests>=2.28",
+  "lxml>=4.9",
 ]
 
 [project.optional-dependencies]
 test = ["pytest>=7"]
+columnar = ["pyarrow>=23", "duckdb>=1.5"]
 
 [project.scripts]
 secdata = "secdata.cli:main"
+sec-research = "sec_research.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

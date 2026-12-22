@@ -255,9 +255,11 @@ def pending_details(rows, max_details, failed=None, skip_failed=True):
 
 
 # ------------------------------------------------------------------------ run
-def run(args) -> int:
-    client = default_client()
-    root = storage.out_root(COMMAND)
+def run(args, client=None, out_root=None) -> int:
+    """client/out_root overrides let coverage module m07 reuse the
+    pipeline; the CLI keeps the default_client()/out/ paths."""
+    client = client or default_client()
+    root = Path(out_root) if out_root else storage.out_root(COMMAND)
     rel_path = root / "releases.jsonl"
     ckpt_dir = root / "checkpoint"
     docs_dir = root / "docs"

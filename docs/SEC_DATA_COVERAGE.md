@@ -33,6 +33,22 @@ already index), the Frames API and Financial Statement Data Sets for
 cross-company and dimensional XBRL, 424B4/424B2 pricing docs, NT 10-K/Q
 delinquency watch.
 
+## Status update (2026-12)
+
+The library has since grown to sixteen pipelines and closed part of the
+S-tier list:
+
+- **Schedule 13G** → shipped as `secdata beneficial` (13G/13G-A cover pages
+  per issuer, source-separated from Form 4 rows; matches both the `SC 13G`
+  and `SCHEDULE 13G` EFTS labels). **Schedule 13D remains open.**
+- **Forms 3 & 5** → shipped as `secdata insider --forms 3,5` (same
+  `ownershipDocument` parser as Form 4). **Form 144 remains open** — the
+  production stack never grew a 144 parser either, so none was ported.
+- **Gap measurement** → `secdata coverage` ships a 13-module suite (m01
+  universe → m13 delisted research) with `run-all` and `audit` actions:
+  per-ticker disclosure gaps are now measured, not only listed here.
+- **The DERA bulk library** remains open — no secdata crawler consumes it yet.
+
 ## S tier — build next
 
 | dataset | endpoint | live evidence |

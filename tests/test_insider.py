@@ -340,7 +340,8 @@ def test_parse_xml_classification_and_evidence_strings():
     assert g["classification_confidence"] == "HIGH"
     assert g["evidence"] == "code=G"
     x = by[("2024-06-05", "nonDerivative", "X")]
-    assert x["primary_classification"] == "UNCLASSIFIED"
+    # production CODE_BUCKET maps X -> option_exercise (M+Sale pair codes)
+    assert x["primary_classification"] == "EXERCISE_OR_CONVERSION"
     assert x["evidence"] == "code=X"
     j = by[("2024-06-06", "nonDerivative", "J")]
     assert j["primary_classification"] == "OTHER"
